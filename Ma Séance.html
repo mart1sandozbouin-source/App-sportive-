@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma Séance</title>
+<meta name="claude:search" content="Une application de sport en français. On indique sa taille, son poids, les muscles visés, son matériel et ses jours d’entraînement, puis on obtient un programme avec échauffement, exercices et étirements.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light;--fond:#f3f6f4;--carte:#fff;--texte:#12241c;--accent:#0b6e4f;--sur:#fff;--trait:#cbd8d1}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--fond:#0f1a15;--carte:#19271f;--texte:#e6f1eb;--accent:#5fd3a6;--sur:#062016;--trait:#33483d}}
+:root[data-theme="dark"]{color-scheme:dark;--fond:#0f1a15;--carte:#19271f;--texte:#e6f1eb;--accent:#5fd3a6;--sur:#062016;--trait:#33483d}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:20px;font-family:system-ui,sans-serif;background:var(--fond);color:var(--texte);line-height:1.5}
+h1{font-size:1.7rem}
+.choix{display:flex;flex-wrap:wrap;gap:10px}
+button,input{font:inherit;padding:12px 16px;border-radius:12px;border:1px solid var(--trait);background:var(--carte);color:var(--texte)}
+input{width:100%;margin:4px 0 14px}
+button[aria-pressed="true"],.principal{background:var(--accent);color:var(--sur);border-color:var(--accent)}
+nav{display:flex;gap:10px;margin-top:24px}
+.principal{flex:1;font-weight:700}
+section{background:var(--carte);border-radius:12px;padding:4px 16px;margin:14px 0}
+h3{margin-bottom:0;color:var(--accent)}
+#erreur{font-weight:700}
+li{margin-bottom:14px}
+li input{font-size:.85rem;padding:8px}
+.media img,.media video{max-width:100%;border-radius:8px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const MUSCLES=['Pectoraux','Dos','Épaules','Bras','Abdos','Jambes','Fessiers'];
+const MATERIEL=['Haltères','Élastiques','Barre de traction'];
+const JOURS=['Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi','Dimanche'];
+// Pour chaque muscle : sans matériel, haltères, élastiques, barre
+const EX={
+'Pectoraux':[['Pompes','Pompes mains écartées','Pompes inclinées'],['Développé au sol','Écarté couché au sol'],['Développé debout élastique','Écarté élastique'],[]],
+'Dos':[['Superman','Anges inversés au sol','Nageur à plat ventre'],['Rowing un bras','Rowing buste penché'],['Tirage élastique','Tirage bras tendus'],['Tractions (ou tractions négatives)','Suspension active']],
+'Épaules':[['Pompes piquées','Y-T-W au sol','Planche avec touches d’épaules'],['Développé épaules','Élévations latérales'],['Élévations élastique','Face pull élastique'],[]],
+'Bras':[['Pompes serrées','Dips sur une chaise stable','Pompes serrées sur les genoux'],['Curl biceps','Extension triceps'],['Curl élastique','Extension triceps élastique'],['Tractions supination']],
+'Abdos':[['Gainage (30 à 45 s)','Crunchs','Dead bug'],['Russian twist lesté'],['Pallof press'],['Relevés de genoux suspendu']],
+'Jambes':[['Squats','Fentes arrière','Chaise contre le mur (30 à 45 s)'],['Goblet squat','Soulevé de terre jambes tendues'],['Squats avec élastique','Marche latérale élastique'],[]],
+'Fessiers':[['Pont fessier','Fire hydrant','Extension de jambe à quatre pattes'],['Hip thrust lesté','Fentes bulgares'],['Kickback élastique','Abduction élastique'],[]]};
+const ETIR={'Pectoraux':'Bras contre un mur, buste tourné à l’opposé','Dos':'Posture de l’enfant','Épaules':'Bras tendu ramené contre la poitrine','Bras':'Triceps derrière la tête, puis paumes vers l’avant','Abdos':'Posture du cobra, en douceur','Jambes':'Quadriceps debout, puis ischios jambe tendue','Fessiers':'Allongé, cheville posée sur le genou opposé'};
+
+const AIDE={'Pompes':'Mains sous les épaules, corps droit, poitrine vers le sol puis poussez.','Pompes mains écartées':'Comme une pompe, mains plus larges que les épaules.','Pompes inclinées':'Mains sur un support stable et surélevé, corps droit.','Développé au sol':'Allongé, poussez les haltères vers le plafond.','Écarté couché au sol':'Allongé, ouvrez les bras presque tendus puis refermez.','Développé debout élastique':'Élastique fixé derrière vous, poussez devant la poitrine.','Écarté élastique':'Élastique derrière vous, rapprochez les mains bras presque tendus.','Superman':'À plat ventre, décollez bras et jambes, puis relâchez.','Anges inversés au sol':'À plat ventre, bras décollés, glissez-les des hanches à la tête.','Nageur à plat ventre':'Levez en alternance bras et jambe opposés.','Rowing un bras':'Buste penché en appui, tirez l’haltère vers la hanche.','Rowing buste penché':'Dos plat, tirez les haltères vers le ventre.','Tirage élastique':'Élastique fixé devant, tirez les coudes vers l’arrière.','Tirage bras tendus':'Élastique fixé en haut, abaissez les bras tendus vers les cuisses.','Tractions (ou tractions négatives)':'Montez le menton au-dessus de la barre, ou descendez lentement.','Suspension active':'Suspendu, abaissez les épaules sans plier les bras.','Pompes piquées':'Hanches hautes, descendez la tête vers le sol.','Y-T-W au sol':'À plat ventre, formez un Y, un T puis un W avec les bras.','Planche avec touches d’épaules':'En planche, touchez l’épaule opposée sans bouger le bassin.','Développé épaules':'Poussez les haltères au-dessus de la tête, dos droit.','Élévations latérales':'Montez les bras sur les côtés jusqu’aux épaules.','Élévations élastique':'Pieds sur l’élastique, montez les bras sur les côtés.','Face pull élastique':'Tirez l’élastique vers le visage, coudes hauts.','Pompes serrées':'Mains rapprochées, coudes près du corps.','Dips sur une chaise stable':'Mains au bord de la chaise, pliez les coudes puis remontez.','Pompes serrées sur les genoux':'Version plus facile, genoux au sol.','Curl biceps':'Coudes collés au corps, montez les haltères.','Extension triceps':'Haltère derrière la tête, tendez les bras.','Curl élastique':'Pieds sur l’élastique, pliez les coudes.','Extension triceps élastique':'Élastique fixé en haut, tendez les bras vers le bas.','Tractions supination':'Paumes vers vous, montez le menton au-dessus de la barre.','Gainage (30 à 45 s)':'Sur les avant-bras, corps droit, ventre serré.','Crunchs':'Allongé, genoux pliés, décollez les épaules.','Dead bug':'Sur le dos, tendez bras et jambe opposés sans cambrer.','Russian twist lesté':'Assis, buste incliné, tournez l’haltère d’un côté à l’autre.','Pallof press':'Élastique sur le côté, tendez les bras sans pivoter.','Relevés de genoux suspendu':'Suspendu, montez les genoux sans vous balancer.','Squats':'Fesses en arrière, dos droit, puis remontez.','Fentes arrière':'Grand pas en arrière, genoux pliés, revenez.','Chaise contre le mur (30 à 45 s)':'Dos au mur, cuisses à l’horizontale, tenez.','Goblet squat':'Un haltère contre la poitrine, faites un squat.','Soulevé de terre jambes tendues':'Dos plat, descendez les haltères le long des jambes.','Squats avec élastique':'Élastique au-dessus des genoux, poussez-les vers l’extérieur.','Marche latérale élastique':'Élastique aux jambes, pas sur le côté.','Pont fessier':'Sur le dos, levez le bassin en serrant les fesses.','Fire hydrant':'À quatre pattes, levez le genou plié sur le côté.','Extension de jambe à quatre pattes':'Poussez un talon vers le plafond.','Hip thrust lesté':'Haut du dos sur un canapé stable, haltère sur le bassin, levez les hanches.','Fentes bulgares':'Pied arrière surélevé, descendez à la verticale.','Kickback élastique':'Élastique aux chevilles, poussez une jambe en arrière.','Abduction élastique':'Élastique aux genoux, écartez les jambes.'};
+
+// Points : tête, épaule, bassin, coude, main, genou, pied (puis 2e genou, 2e pied). 1 = vue de face
+const POSES={
+pompe:['80,40 70,45 45,56 70,59 70,73 30,64 15,72','80,62 70,65 45,68 60,60 70,73 30,70 15,73'],
+squat:['50,12 50,24 50,46 52,36 54,46 50,60 50,74','58,28 52,39 38,58 64,42 76,42 60,60 50,74'],
+pont:['15,68 26,71 48,71 38,73 48,73 62,52 70,73','15,68 26,71 48,54 38,73 48,73 66,50 70,73'],
+crunch:['18,68 28,70 52,71 26,60 18,63 66,52 76,73','30,50 36,60 52,71 40,50 30,47 66,52 76,73'],
+gainage:['80,55 70,60 45,65 70,73 82,73 30,69 15,73','80,55 70,60 45,65 70,73 82,73 30,69 15,73'],
+superman:['80,68 70,71 45,72 82,72 93,72 30,72 15,72','80,56 70,63 45,72 82,58 93,52 30,66 15,58'],
+fente:['50,12 50,24 50,46 50,36 50,46 50,60 50,74 50,60 50,74','50,24 50,36 50,56 50,47 50,57 66,58 66,74 40,70 24,72'],
+lateral:['50,12 50,24 50,46 57,36 59,48 55,60 57,74','50,12 50,24 50,46 66,24 80,24 55,60 57,74',1],
+presse:['50,16 50,28 50,48 66,34 64,20 55,61 57,74','50,16 50,28 50,48 62,15 58,3 55,61 57,74',1],
+curl:['50,12 50,24 50,46 52,36 54,48 50,60 50,74','50,12 50,24 50,46 52,36 63,28 50,60 50,74'],
+traction:['50,26 50,34 50,54 62,22 64,8 55,66 53,77','50,7 50,18 50,38 68,20 64,8 55,50 53,61',1]};
+const MOUV={'Pompes':'pompe','Pompes serrées':'pompe','Squats':'squat','Goblet squat':'squat','Squats avec élastique':'squat','Pont fessier':'pont','Crunchs':'crunch','Gainage (30 à 45 s)':'gainage','Superman':'superman','Fentes arrière':'fente','Élévations latérales':'lateral','Élévations élastique':'lateral','Développé épaules':'presse','Curl biceps':'curl','Curl élastique':'curl','Tractions supination':'traction','Tractions (ou tractions négatives)':'traction'};
+
+function dessin(x){
+  const m=POSES[MOUV[x]];if(!m)return '';
+  const [a,b,face]=m;
+  const trait=s=>{
+    const p=s.split(' '),g=q=>q.split(',').map((v,i)=>i?v:100-v).join(',');
+    let t=`M${p[0]} L${p[1]} L${p[2]} M${p[1]} L${p[3]} L${p[4]} M${p[2]} L${p[5]} L${p[6]}`;
+    if(face)t+=` M${p[1]} L${g(p[3])} L${g(p[4])} M${p[2]} L${g(p[5])} L${g(p[6])}`;
+    if(p[7])t+=` M${p[2]} L${p[7]} L${p[8]}`;
+    return t;
+  };
+  const anim=(n,u,v)=>`<animate attributeName="${n}" values="${u};${v};${u}" dur="2.4s" repeatCount="indefinite"/>`;
+  const [ax,ay]=a.split(' ')[0].split(','),[bx,by]=b.split(' ')[0].split(',');
+  return `<svg viewBox="0 -6 100 88" width="200" style="display:block" role="img" aria-label="Dessin animé : ${x}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="${MOUV[x]==='traction'?'M20 8H80':'M5 78H95'}" stroke-width="1"/><path d="${trait(a)}">${anim('d',trait(a),trait(b))}</path><circle cx="${ax}" cy="${ay}" r="5" fill="currentColor">${anim('cx',ax,bx)}${anim('cy',ay,by)}</circle></svg>`;
+}
+
+function fiche(x,mat){
+  const rep=/\(\d/.test(x)?'3 séries':'3 séries de 8 à 12';
+  return `<strong>${x}</strong> : ${rep}<br>Matériel : ${mat}<br>${AIDE[x]}${dessin(x)}<div class="media" data-m="${x}"></div><label>Ajouter mon image ou ma vidéo<input type="file" accept="image/*,video/*" data-ex="${x}"></label>`;
+}
+
+const medias={};
+let base;
+function montrer(){
+  document.querySelectorAll('.media').forEach(z=>{
+    const f=medias[z.dataset.m];if(!f)return;
+    const el=document.createElement(f.type.startsWith('video')?'video':'img');
+    el.src=URL.createObjectURL(f);el.controls=true;el.alt=z.dataset.m;
+    z.replaceChildren(el);
+  });
+}
+try{
+  const r=indexedDB.open('ma-seance',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('m');
+  r.onsuccess=()=>{
+    base=r.result;
+    base.transaction('m').objectStore('m').openCursor().onsuccess=e=>{
+      const c=e.target.result;
+      if(c){medias[c.key]=c.value;c.continue()}else montrer();
+    };
+  };
+}catch(e){}
+document.addEventListener('change',e=>{
+  const nom=e.target.dataset.ex,f=e.target.files&&e.target.files[0];
+  if(!nom||!f)return;
+  medias[nom]=f;montrer();
+  try{base.transaction('m','readwrite').objectStore('m').put(f,nom)}catch(x){}
+});
+
+let d={taille:'',poids:'',muscles:[],materiel:[],jours:[]},etape=0;
+const CLE='ma-seance';
+try{const s=JSON.parse(localStorage.getItem(CLE));if(s){d=s;etape=5}}catch(e){}
+const app=document.getElementById('app');
+
+const boutons=(liste,cle)=>'<div class="choix">'+liste.map(v=>`<button data-cle="${cle}" data-v="${v}" aria-pressed="${d[cle].includes(v)}">${v}</button>`).join('')+'</div>';
+
+function afficher(){
+  if(etape===5){programme();return}
+  const ecrans=[
+    ['Parlez-nous de vous',`<label>Taille (cm)<input id="taille" type="number" inputmode="numeric" value="${Number(d.taille)||''}"></label><label>Poids (kg)<input id="poids" type="number" inputmode="decimal" value="${Number(d.poids)||''}"></label>`],
+    ['Que voulez-vous muscler ?',boutons(MUSCLES,'muscles')],
+    ['Quel matériel avez-vous ?','<p>Ne sélectionnez rien si vous n’en avez pas.</p>'+boutons(MATERIEL,'materiel')],
+    ['Quels jours voulez-vous vous entraîner ?',boutons(JOURS,'jours')],
+    ['Tout est prêt',`<p>${d.jours.length} séance(s) par semaine pour : ${d.muscles.join(', ')}.</p>`]];
+  app.innerHTML=`<p>Étape ${etape+1} sur 5</p><h1>${ecrans[etape][0]}</h1>${ecrans[etape][1]}<p id="erreur" role="alert"></p><nav>${etape?'<button data-a="retour">Retour</button>':''}<button class="principal" data-a="suite">${etape===4?'Voir mon programme':'Continuer'}</button></nav>`;
+}
+
+const liste=t=>'<ul>'+t.map(x=>`<li>${x}</li>`).join('')+'</ul>';
+
+let faites=[],chrono;
+try{const f=JSON.parse(localStorage.getItem('ma-seance-faites'));if(Array.isArray(f))faites=f}catch(e){}
+function cleSeance(jour){const t=new Date();t.setDate(t.getDate()-(t.getDay()+6)%7);return t.toDateString()+'|'+jour}
+const libelle=j=>faites.includes(cleSeance(j))?'✓ Séance terminée':'Marquer comme terminée';
+
+function programme(){
+  const jours=JOURS.filter(j=>d.jours.includes(j)),m=d.muscles;
+  const k=Math.min(m.length,Math.max(2,Math.ceil(m.length/jours.length)));
+  const parMuscle=k<=2?3:k===3?2:1;
+  const doux=d.poids/((d.taille/100)**2)>=30;
+  const auj=JOURS[(new Date().getDay()+6)%7];
+  let html='<h1>Votre programme</h1>';
+  html+=`<p><strong>${jours.includes(auj)?'C’est jour de séance aujourd’hui !':'Pas de séance prévue aujourd’hui.'}</strong></p>`;
+  const usage={};
+  html+=`<p>Séances terminées au total : <strong id="total">${faites.length}</strong></p>`;
+  jours.forEach((jour,i)=>{
+    const cibles=Array.from({length:k},(_,n)=>m[(i*k+n)%m.length]);
+    const exos=cibles.flatMap(c=>{
+      const dispo=[];
+      MATERIEL.forEach((mat,n)=>{if(d.materiel.includes(mat))dispo.push(...EX[c][n+1].map(x=>[x,mat]))});
+      dispo.push(...EX[c][0].map(x=>[x,x.includes('chaise stable')?'Chaise stable':x.includes('mur')?'Un mur':x==='Pompes inclinées'?'Support stable':'Aucun']));
+      const score=([,mat])=>MATERIEL.includes(mat)?usage[mat]||0:1000;
+      return Array.from({length:Math.min(parMuscle,dispo.length)},()=>{
+        dispo.sort((p,q)=>score(p)-score(q));
+        const [x,mat]=dispo.shift();
+        usage[mat]=(usage[mat]||0)+1;
+        return fiche(x,mat);
+      });
+    });
+    html+=`<section><h2>${jour} : ${cibles.join(', ')}</h2><h3>Échauffement (8 min)</h3>${liste([doux?'Marche rapide sur place, 3 min':'Jumping jacks ou corde à sauter, 3 min','Rotations des épaules, hanches et genoux, 2 min','Une série facile des deux premiers exercices'])}<h3>Exercices (60 à 90 s de repos)</h3><button data-a="repos">Lancer un repos de 60 s</button>${liste(exos)}<h3>Étirements (20 à 30 s chacun)</h3>${liste(cibles.map(c=>ETIR[c]))}<p><button data-a="fait" data-jour="${jour}">${libelle(jour)}</button></p></section>`;
+  });
+  if(jours.length>=6)html+='<p>Gardez au moins un jour de repos par semaine.</p>';
+  html+='<p>Arrêtez-vous en cas de douleur. Si vous avez un problème de santé, demandez l’avis d’un médecin avant de commencer.</p><nav><button class="principal" data-a="refaire">Modifier mes réponses</button></nav>';
+  app.innerHTML=html;
+  montrer();
+}
+
+app.addEventListener('input',e=>{if(e.target.id)d[e.target.id]=e.target.value});
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const {cle,v,a}=b.dataset;
+  if(a==='fait'){
+    const c=cleSeance(b.dataset.jour);
+    faites=faites.includes(c)?faites.filter(x=>x!==c):[...faites,c];
+    try{localStorage.setItem('ma-seance-faites',JSON.stringify(faites))}catch(x){}
+    b.textContent=libelle(b.dataset.jour);
+    document.getElementById('total').textContent=faites.length;return;
+  }
+  if(a==='repos'){
+    clearInterval(chrono);
+    document.querySelectorAll('[data-a="repos"]').forEach(x=>x.textContent='Lancer un repos de 60 s');
+    const fin=Date.now()+60000;
+    const tic=()=>{const s=Math.max(0,Math.ceil((fin-Date.now())/1000));b.textContent=s?`Repos : ${s} s`:'Repos terminé, on reprend !';if(!s)clearInterval(chrono)};
+    tic();chrono=setInterval(tic,500);return;
+  }
+  if(cle){
+    d[cle]=d[cle].includes(v)?d[cle].filter(x=>x!==v):[...d[cle],v];
+    b.setAttribute('aria-pressed',d[cle].includes(v));return;
+  }
+  if(a==='suite'){
+    const err=etape===0&&!(d.taille>=100&&d.taille<=250&&d.poids>=25&&d.poids<=300)?'Indiquez une taille (100 à 250 cm) et un poids (25 à 300 kg).':etape===1&&!d.muscles.length?'Choisissez au moins un muscle.':etape===3&&!d.jours.length?'Choisissez au moins un jour.':'';
+    if(err){document.getElementById('erreur').textContent=err;return}
+    etape++;
+    if(etape===5){try{localStorage.setItem(CLE,JSON.stringify(d))}catch(x){}}
+  }else etape=a==='refaire'?0:etape-1;
+  afficher();scrollTo(0,0);
+});
+afficher();
+</script>
+</body>
+</html>
